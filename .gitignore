@@ -656,4 +656,6 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 
+.github/copilot-instructions.md
 # End of https://www.toptal.com/developers/gitignore/api/python
+docs/AUTH_PT_1_PLAN.md

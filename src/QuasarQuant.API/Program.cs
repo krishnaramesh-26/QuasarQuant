@@ -2,6 +2,7 @@ using QuasarQuant.Application.Signals;
 using QuasarQuant.Repository.Signals;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using QuasarQuant.Repository.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
