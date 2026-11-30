@@ -1,4 +1,5 @@
 using QuasarQuant.Application.Signals;
+using QuasarQuant.Core.Repositories;
 using QuasarQuant.Repository.Signals;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;

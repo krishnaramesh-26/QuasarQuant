@@ -11,7 +11,7 @@ flowchart LR
     InMemorySignalRepository --> SampleData[Sample signals]
 ```
 
-The abstraction is defined in `src/QuasarQuant.Application/Signals/ISignalRepository.cs`. The temporary implementation is `src/QuasarQuant.Repository/Signals/InMemorySignalRepository.cs`.
+The abstraction is defined in `src/QuasarQuant.Core/Repositories/ISignalRepository.cs`. The implementation is `src/QuasarQuant.Repository/Signals/SignalRepository.cs`.
 
 ## Contract
 

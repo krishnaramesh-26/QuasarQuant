@@ -1,5 +1,5 @@
 using QuasarQuant.Core.Models;
-using QuasarQuant.Application.Signals;
+using QuasarQuant.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 namespace QuasarQuant.Repository.Signals;
 
@@ -19,21 +19,27 @@ public class SignalRepository : ISignalRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public Task<IReadOnlyList<TradeSignal>> GetLatestBatchAsync(IEnumerable<string> symbols, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TradeSignal>> GetLatestBatchAsync(
+        IEnumerable<string> symbols,
+        CancellationToken cancellationToken)
     {
-        foreach (string symbol in symbols)
-        {
-            var latestSignal = dbContext.TradeSignals
-                .Where(signal => signal.symbol == symbol)
-                .OrderByDescending(signal => signal.generatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
+        var requestedSymbols = symbols
+            .Distinct()
+            .ToArray();
 
-            if (latestSignal != null)
-            {
-                return Task.FromResult<IReadOnlyList<TradeSignal>>(new List<TradeSignal> { latestSignal.Result });
-            }
+        if (requestedSymbols.Length == 0)
+        {
+            return Array.Empty<TradeSignal>();
         }
-        return Task.FromResult<IReadOnlyList<TradeSignal>>(new List<TradeSignal>());
+
+        return await dbContext.TradeSignals
+            .AsNoTracking()
+            .Where(signal => requestedSymbols.Contains(signal.symbol))
+            .GroupBy(signal => signal.symbol)
+            .Select(group => group
+                .OrderByDescending(signal => signal.generatedAt)
+                .First())
+            .ToListAsync(cancellationToken);
     }
 }
 
