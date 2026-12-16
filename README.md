@@ -1,6 +1,8 @@
 # QuasarQuant
 
-QuasarQuant is a learning and portfolio project for building a quantitative research, backtesting, machine learning, and paper-trading platform. The goal is to build a maintainable engineering platform, not to promise profitable trading results.
+QuasarQuant is a learning and portfolio project for building a quantitative research, backtesting, machine learning, and paper-trading platform. The goal is to build a maintainable engineering platform, learn high-level system design, DevOps and Machine Learning concepts, by having it a go ourselves.
+
+This project is a work-in-progress and will be developed throughout the length of my degree
 
 ## Documentation
 
@@ -24,5 +26,3 @@ Start with the guide that matches the question you are asking:
 - Redis for planned caching
 - Python and FastAPI for the planned ML service
 - Docker Compose for local multi-service development
-
-The current API uses an in-memory signal repository so the request flow can be developed before PostgreSQL is connected.
