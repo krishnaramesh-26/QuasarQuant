@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using QuasarQuant.Core.Models;
 
 namespace QuasarQuant.Repository.Data;
 
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
 
     // the :base(options) calls the parent's constructor with options argument passed in
@@ -14,11 +16,12 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<TradeSignal> TradeSignals { get; set; } = null!;
-    public DbSet<IdentityUser> IdentityUsers { get; set; } = null!;
     public DbSet<UserProfile> UserProfiles { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<TradeSignal>(entity =>
         {
             entity.Ignore(signal => signal.featureVector);
@@ -26,19 +29,14 @@ public class AppDbContext : DbContext
             entity.Ignore(signal => signal.metadata);
         });
 
-        modelBuilder.Entity<IdentityUser>(entity =>
-        {
-            entity.HasKey(user => user.uuid);
-        });
-
         modelBuilder.Entity<UserProfile>(entity =>
         {
-            entity.HasKey(profile => profile.uuid);
-            entity.Property(profile => profile.uuid).ValueGeneratedNever();
+            entity.HasKey(profile => profile.UserId);
+            entity.Property(profile => profile.UserId).ValueGeneratedNever();
 
-            entity.HasOne(profile => profile.identityUser)
-                .WithOne(user => user.profile)
-                .HasForeignKey<UserProfile>(profile => profile.uuid)
+            entity.HasOne(profile => profile.ApplicationUser)
+                .WithOne(user => user.Profile)
+                .HasForeignKey<UserProfile>(profile => profile.UserId)
                 .IsRequired();
         });
     }
