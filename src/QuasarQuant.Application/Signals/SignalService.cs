@@ -1,4 +1,5 @@
 using QuasarQuant.Core.Models;
+using QuasarQuant.Core.Repositories;
 namespace QuasarQuant.Application.Signals;
 
 public class SignalService : ISignalService

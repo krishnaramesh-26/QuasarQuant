@@ -1,6 +1,6 @@
 using QuasarQuant.Core.Models;
 
-namespace QuasarQuant.Application.Signals;
+namespace QuasarQuant.Core.Repositories;
 
 public interface ISignalRepository
 {

@@ -3,8 +3,6 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
-# dotenv files
-.env
 
 # User-specific files
 *.rsuser
@@ -607,7 +605,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
+.env.*
 .venv
 env/
 venv/
@@ -656,6 +654,7 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 
+# Copilot agent instructions
 .github/copilot-instructions.md
+
 # End of https://www.toptal.com/developers/gitignore/api/python
-docs/AUTH_PT_1_PLAN.md
