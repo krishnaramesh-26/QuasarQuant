@@ -23,7 +23,7 @@ Current signal files:
 
 - `Signals/ISignalService.cs` defines the service capability.
 - `Signals/SignalService.cs` implements the signal use cases.
-- `Signals/ISignalRepository.cs` defines the data capability needed by the service.
+- `Core/Repositories/ISignalRepository.cs` defines the data capability needed by the service.
 
 ## Service contract
 
@@ -40,14 +40,14 @@ public interface ISignalService
 }
 ```
 
-The nullable single-result return means that no signal may exist. The batch operation returns the signals that are available after the controller normalises the input.
+The nullable single-result return means that no signal may exist. The controller trims, uppercases, and removes duplicate or blank symbols before calling the service. `SignalService` currently delegates to the repository; the batch operation returns the latest available signal for each requested symbol.
 
 ## Responsibilities by layer
 
 | Layer | Responsibility | Example |
 |---|---|---|
 | API | HTTP input and output | Route values, status codes, request binding |
-| Application | Use-case coordination | Normalise symbols, choose dependencies, apply freshness rules |
+| Application | Use-case coordination | Delegate signal retrieval to the repository |
 | Core | Shared domain concepts | `TradeSignal`, domain rules, value objects |
 | Infrastructure | External systems | PostgreSQL, Redis, ML HTTP client, market-data providers |
 
@@ -63,13 +63,15 @@ builder.Services.AddScoped<ISignalService, SignalService>();
 
 `AddScoped` creates one instance per HTTP request and is a suitable default when a service may later use a request-scoped `DbContext`.
 
-The API depends on the application contract, while Infrastructure supplies implementations at startup:
+The API depends on application services and registers the repository implementation at startup:
 
 ```text
 QuasarQuant.API -> QuasarQuant.Application -> QuasarQuant.Core
 QuasarQuant.Repository -> QuasarQuant.Application
 QuasarQuant.Repository -> QuasarQuant.Core
 ```
+
+Repository contracts currently live in `QuasarQuant.Core.Repositories`; the repository project implements them.
 
 ## Testing boundary
 

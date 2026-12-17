@@ -1,5 +1,23 @@
 Implementation Plan:
 
+## Current checkpoint and decisions
+
+Use ASP.NET Core Identity's standard EF Core schema for authentication rather than maintaining a custom authentication user model. Use a `Guid` Identity key; keep QuasarQuant-specific profile data in a separate `UserProfile` table linked to that key.
+
+The app is not live, and the decision is to replace the prototype directly rather than migrate its user data. The Identity EF model foundation is now in source:
+
+- `Core/Models/ApplicationUser.cs` extends `IdentityUser<Guid>`.
+- `AppDbContext` inherits from `IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>` and calls `base.OnModelCreating`.
+- The context includes the Identity model, `TradeSignal`, and a separate one-to-one `UserProfile`.
+- `ApplicationUserRepository` queries the Identity user set and uses Identity's `Id` and `Email` properties; `UserProfileRepository` handles QuasarQuant profile records separately.
+- ASP.NET Core Identity service registration is not yet configured. Development startup calls `EnsureCreatedAsync` to create the schema for a fresh database.
+
+The existing migration set includes an older migration that creates the custom user/profile schema. These migration files are not the schema source for the no-migrations plan and should not be applied.
+
+For the requested no-migrations development setup, the old development database must be recreated from the new EF model. `EnsureCreated` can create the schema for a completely empty database, but it does not update an existing schema and must not be mixed with EF migrations. This choice is suitable only while the database is disposable; if the project later adopts migrations, recreate the database again from the first migration rather than trying to migrate an `EnsureCreated` database.
+
+The next milestone is to register Identity services and its EF store, and verify the resulting tables. Then proceed to registration and login. The current snake-case naming convention may change the physical table names from Identity's defaults; decide whether the requirement is the standard Identity schema or the exact default names. JWT/session behavior and frontend integration remain later work.
+
 
 Yes. I would approach this as an account-management feature first, with JWT issuance treated as a later boundary around it. The main design goal is to keep:
 
@@ -9,11 +27,11 @@ Account use cases in your application layer.
 
 HTTP concerns in the API.
 
-Frontend interaction in Next.js.
+Frontend interaction through a web application whose framework has not yet been selected.
 
 Trading and portfolio ownership in your domain model.
 
-The repository currently has a plain AppDbContext, no visible Identity models, and no user-management services. The existing TradeSignal model already references userId and portfolioId, so account management should become the foundation for those ownership relationships. The repository search results may be incomplete; additional code can be inspected through the repository’s GitHub code search.
+The Identity EF model foundation now exists in source, but Identity services and account use cases are not configured. `TradeSignal` already has `userId` and `portfolioId` fields; authenticated ownership checks remain future work.
 
 1. Start by deciding what “user” means
 
@@ -41,7 +59,7 @@ Account lockout state
 
 Security/concurrency values
 
-Created and updated timestamps
+Application-specific timestamps only if the product needs them; these are not part of the default Identity user fields.
 
 Application profile
 
@@ -449,7 +467,7 @@ Possibly creating refresh tokens
 
 It should not validate passwords or persist users. Those are different responsibilities.
 
-IUserRepository
+IApplicationUserRepository and IUserProfileRepository
 
 If you use http://ASP.NET  Identity, you may not need a custom repository for basic user operations. Identity already provides:
 
@@ -461,14 +479,14 @@ Role managers
 
 Identity stores
 
-A custom repository may become useful for application-specific profile or account queries, but adding one merely to wrap every Identity call could create unnecessary abstraction.
+The profile repository keeps QuasarQuant-specific profile persistence separate from Identity account operations. Avoid using the Identity-user repository for password or account-creation operations that should go through `UserManager`.
 
 5. Suggested responsibility boundaries
 
 A clean flow might look like this:
 
 flowchart LR
-    NextJS[Next.js frontend] --> AuthController[ASP.NET API controller]
+    Frontend["Web frontend<br/>framework undecided"] --> AuthController[ASP.NET API controller]
     AuthController --> AccountService[Account service]
     AuthController --> AuthService[Authentication service]
     AccountService --> UserManager[ASP.NET Identity]
@@ -484,7 +502,7 @@ Layer
 
 Responsibility
 
-Next.js 
+Web frontend (framework undecided)
 
 Collects form data, calls API, manages frontend session state 
 
@@ -521,7 +539,7 @@ Persists account and domain data
 Conceptually, registration could work like this:
 
 sequenceDiagram
-    participant Browser as Next.js
+    participant Browser as Web frontend
     participant API as ASP.NET API
     participant Account as Account Service
     participant Identity as ASP.NET Identity
@@ -558,7 +576,7 @@ That last decision affects the user experience and security model.
 The login flow is separate from registration:
 
 sequenceDiagram
-    participant Browser as Next.js
+    participant Browser as Web frontend
     participant API as ASP.NET API
     participant Auth as Authentication Service
     participant Identity as ASP.NET Identity
@@ -595,52 +613,34 @@ That email address exists, but the password is incorrect.
 
 Depending on your threat model, generic login errors are safer.
 
-8. How Next.js fits in
+8. Frontend integration (framework undecided)
 
-Your repository documentation currently describes a Blazor Server frontend, while you are now referring to a Next.js frontend server. That is an architectural decision you should settle early.
+The long-term frontend framework has not been selected. The existing `QuasarQuant.Web` project is present, but its current implementation does not yet call the API. Keep authentication responsibilities clear regardless of which frontend is chosen.
 
-There are two common options.
+Two common request paths are possible:
 
-Option A: Next.js acts as a backend-for-frontend
+Option A: A frontend server acts as a backend-for-frontend
 
+```mermaid
 flowchart LR
-    Browser --> NextJS[Next.js server]
-    NextJS --> API[ASP.NET API]
+    Browser --> FrontendServer[Frontend server]
+    FrontendServer --> API[ASP.NET Core API]
     API --> Database
+```
 
-In this design:
+In this design, the browser talks to the frontend server, which calls the API and can keep tokens server-side or use an HTTP-only secure cookie. This can reduce exposure of tokens to browser JavaScript, but adds session and proxy responsibilities.
 
-The browser talks to Next.js.
+Option B: The browser calls the API directly
 
-Next.js talks to the http://ASP.NET  API.
-
-Next.js stores the session in an HTTP-only secure cookie.
-
-The JWT can remain on the server side rather than being exposed to browser JavaScript.
-
-This can reduce token exposure in the browser, but introduces server-side session and proxy responsibilities.
-
-Option B: Browser calls the http://ASP.NET  API directly
-
+```mermaid
 flowchart LR
-    Browser --> API[ASP.NET API]
+    Browser --> API[ASP.NET Core API]
     API --> Database
+```
 
-In this design:
+In this design, the browser sends requests directly to the API, typically with a bearer token. Token storage, CORS, and cross-site scripting risks need careful consideration.
 
-The browser receives or manages the access token.
-
-The browser sends Authorization: Bearer ... to the API.
-
-You must carefully decide where tokens are stored.
-
-CORS becomes more important.
-
-XSS risk becomes more relevant if tokens are stored in browser-accessible storage.
-
-For a Next.js application, the first model is often easier to reason about if your goal is to avoid exposing tokens directly to browser JavaScript. But it requires you to explicitly define how Next.js forwards requests and handles session expiration.
-
-The important thing is not to let both Next.js and http://ASP.NET  independently “own” authentication without a clear boundary.
+Choose the request path after deciding which frontend framework and hosting model fit the project. Avoid letting both the frontend and API independently own authentication state without a clear boundary.
 
 9. How other parts of the app should use the user
 
@@ -688,15 +688,15 @@ What profile fields belong to QuasarQuant?
 
 Is account deletion soft deletion or permanent deletion?
 
-Phase 2: Persistence
+Phase 2: Identity persistence setup
 
-Design:
+Configure and verify:
 
-Identity tables
+ASP.NET Core Identity's EF Core tables
 
-Application profile table
+The separate application profile table and its relationship to the Identity user
 
-Relationship between user and profile
+Fresh development schema creation from the EF model without applying the old migrations
 
 Future relationship between user and portfolio
 
@@ -788,7 +788,7 @@ Will users be able to delete their accounts?
 
 Should account deletion be soft deletion?
 
-Will the Next.js server proxy all API requests?
+Will a frontend server proxy API requests, or will the browser call the API directly?
 
 Will JWTs be exposed to browser JavaScript?
 
@@ -802,4 +802,4 @@ Will administrators manage users?
 
 Do you need MFA immediately, or can it be a follow-up?
 
-My strongest recommendation is to resolve the Next.js versus existing Blazor Server architecture before implementing the frontend session flow. The account tables and application services can remain largely the same, but the way tokens or cookies move between the browser, Next.js, and http://ASP.NET  API will be different.
+The frontend framework and hosting model are still undecided. Resolve how the browser, any frontend server, and the ASP.NET Core API will exchange authentication state before implementing the frontend session flow. The account tables and application services can remain largely the same, but token and cookie handling depends on that choice.

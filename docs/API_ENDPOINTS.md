@@ -30,7 +30,7 @@ Example:
 curl http://localhost:5272/api/signal/AAPL
 ```
 
-The current in-memory repository returns sample data for `AAPL` and `MSFT`. Other symbols return `404 Not Found`.
+The API queries PostgreSQL through `SignalRepository`. A symbol returns `404 Not Found` when no matching signal row exists. In Development, the API creates the schema for a fresh database but does not update an existing schema or seed sample signals.
 
 | Situation | Response |
 |---|---|
@@ -50,7 +50,7 @@ Request body:
 
 The API trims, uppercases, removes empty values, and removes duplicates before calling the application service.
 
-Response body:
+Representative response fields:
 
 ```json
 [
@@ -61,10 +61,12 @@ Response body:
     "confidence": 0.87,
     "recommendedPrice": 174.32,
     "riskScore": 0.22,
-    "source": "in-memory"
+    "source": "example"
   }
 ]
 ```
+
+The response is a `TradeSignal` entity. `featureVector`, `probabilities`, and `metadata` are currently ignored by EF Core in `AppDbContext`, so these fields are not persisted with the signal row.
 
 | Situation | Response |
 |---|---|
@@ -74,7 +76,7 @@ Response body:
 
 ## Signal response model
 
-The complete model is defined in `src/QuasarQuant.Core/Models/SignalResponse.cs`. It currently includes:
+The API returns the `TradeSignal` entity defined in `src/QuasarQuant.Core/Models/SignalResponse.cs`. It currently includes:
 
 - Identity and ownership: `id`, `userId`, `portfolioId`, `predictionId`
 - Model metadata: `modelVersion`, `featureSetName`, `source`, `metadata`

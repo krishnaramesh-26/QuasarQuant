@@ -15,14 +15,15 @@ Start with the guide that matches the question you are asking:
 | How should storage be accessed? | [Repositories and Data Access](docs/REPOSITORIES_AND_DATA_ACCESS.md) |
 | How will the Python ML service work? | [ML Service](docs/ML_SERVICE.md) |
 | How do I run the project locally? | [Local Development](docs/LOCAL_DEVELOPMENT.md) |
+| What is the authentication implementation plan? | [Authentication plan](docs/AUTH_PT_1_PLAN.md) |
 
 ## Current stack
 
-- Next.js frontend (`QuasarQuant.Web`)
+- Web application (`QuasarQuant.Web`); the frontend framework choice is undecided
 - ASP.NET Core Web API (`QuasarQuant.API`)
-- PostgreSQL for planned durable storage
+- PostgreSQL configured for API persistence; Development creates a fresh schema from the EF Core model
 - Redis for planned caching
 - Python and FastAPI for the planned ML service
 - Docker Compose for local multi-service development
 
-The current API uses an in-memory signal repository so the request flow can be developed before PostgreSQL is connected.
+The API uses an EF Core PostgreSQL signal repository. In Development, it creates the schema for a fresh database; it does not update an existing schema or seed signal records.

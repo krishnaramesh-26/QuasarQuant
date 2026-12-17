@@ -6,12 +6,11 @@ The MVP is the smallest useful version of QuasarQuant. It should demonstrate a c
 
 ## MVP goals
 
-- Run the ASP.NET Core API and Next.js locally.
+- Run the ASP.NET Core API and the web application locally. The frontend framework has not been selected.
 - Expose a documented health endpoint and signal endpoints.
 - Represent trading signals with a stable core model.
-- Support an in-memory repository while the persistence model is designed.
-- Store and retrieve the first durable records in PostgreSQL.
-- Display signal and basic portfolio information in the web application.
+- Store and retrieve signal records in PostgreSQL. The API connection and repository are configured; Development creates a fresh schema, but sample data is not seeded automatically.
+- Display signal and basic portfolio information in the web application after frontend integration is decided.
 - Establish a small Python ML service contract for prediction experiments.
 - Add automated builds and focused tests for the main request paths.
 
@@ -44,8 +43,8 @@ These capabilities are product goals; endpoint and implementation details belong
 
 1. Keep the API and web app compiling and runnable.
 2. Finish the signal request flow with tests.
-3. Add PostgreSQL persistence behind repository interfaces.
-4. Add authentication and user-owned portfolios.
+3. Add development signal data and verify PostgreSQL reads.
+4. Configure ASP.NET Core Identity services, then add authentication and user-owned portfolios.
 5. Add historical market data and a simple backtest.
 6. Add the Python prediction service behind an explicit API contract.
 7. Add CI/CD and deployment only after local behavior is stable.

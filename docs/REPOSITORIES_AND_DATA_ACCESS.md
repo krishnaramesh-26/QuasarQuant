@@ -1,17 +1,18 @@
 # Repositories and Data Access
 
-A repository hides storage details from the application layer. In simple terms, the application asks for data through an interface, while Infrastructure decides whether that data comes from memory, PostgreSQL, Redis, or another system.
+A repository hides storage details from the application layer. The application asks for data through a contract; the repository implements that contract using the selected storage technology.
 
 ## Current signal path
 
 ```mermaid
 flowchart LR
     SignalService --> ISignalRepository
-    ISignalRepository --> InMemorySignalRepository
-    InMemorySignalRepository --> SampleData[Sample signals]
+    ISignalRepository --> SignalRepository
+    SignalRepository --> AppDbContext[EF Core AppDbContext]
+    AppDbContext --> PostgreSQL[(PostgreSQL)]
 ```
 
-The abstraction is defined in `src/QuasarQuant.Core/Repositories/ISignalRepository.cs`. The implementation is `src/QuasarQuant.Repository/Signals/SignalRepository.cs`.
+`ISignalRepository` is defined in `src/QuasarQuant.Core/Repositories/ISignalRepository.cs`. Its PostgreSQL-backed implementation is `src/QuasarQuant.Repository/Signals/SignalRepository.cs`. The API registers it as scoped alongside the request-scoped `AppDbContext`.
 
 ## Contract
 
@@ -21,48 +22,36 @@ public interface ISignalRepository
     Task<TradeSignal?> GetLatestAsync(
         string symbol,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TradeSignal>> GetLatestBatchAsync(
+        IEnumerable<string> symbols,
+        CancellationToken cancellationToken);
 }
 ```
 
-The batch operation follows the same idea through the application service and returns all available signals for the requested symbols.
+The single-symbol operation returns the newest matching row or `null`. The batch operation returns the newest stored signal for each requested symbol. Both operations query PostgreSQL through EF Core.
 
-## Planned PostgreSQL path
+## User persistence and Identity
 
-```mermaid
-flowchart LR
-    SignalService --> ISignalRepository
-    ISignalRepository --> SignalRepository
-    SignalRepository --> DbContext[EF Core DbContext]
-    DbContext --> PostgreSQL[(PostgreSQL)]
-```
+`AppDbContext` inherits from `IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>`. This gives EF Core the ASP.NET Core Identity model, including its standard user, role, claim, login, and token entities. `UserProfile` remains a separate QuasarQuant entity linked one-to-one with `ApplicationUser`.
 
-When PostgreSQL is introduced:
+Identity service registration is not yet configured. In Development, the API uses `EnsureCreatedAsync` to initialize a fresh, disposable database from the model without migrations; this does not update an existing schema. See [Authentication Plan](AUTH_PT_1_PLAN.md) for the trade-offs and next steps.
 
-1. Add a `SignalRepository` implementation in `QuasarQuant.Repository/Signals/`.
-2. Inject an EF Core `DbContext` into that repository.
-3. Register it as scoped in `Program.cs`.
-4. Keep the controller and `SignalService` dependent on interfaces.
+User data has two repository boundaries:
 
-Expected registration:
+- `IApplicationUserRepository` queries the ASP.NET Core Identity-backed `ApplicationUser` records.
+- `IUserProfileRepository` reads and writes QuasarQuant-specific `UserProfile` records. `UserProfile.UserId` is both its primary key and the foreign key to `ApplicationUser.Id`.
 
-```csharp
-builder.Services.AddScoped<ISignalRepository, SignalRepository>();
-```
-
-The current in-memory registration is a singleton because it has no request-scoped state:
-
-```csharp
-builder.Services.AddSingleton<ISignalRepository, InMemorySignalRepository>();
-```
+The API registers both EF Core repositories as scoped services. Account creation, password changes, and other security-sensitive Identity operations should use ASP.NET Core Identity's `UserManager`, not direct repository inserts.
 
 ## Responsibilities
 
 | Component | Responsibility |
 |---|---|
-| `ISignalRepository` | Describes the data capability the application needs |
-| Repository implementation | Performs storage-specific reads and writes |
-| EF Core `DbContext` | Maps C# models to relational data and executes queries |
-| PostgreSQL | Stores durable rows |
-| Redis | Optionally caches data around the durable store |
+| Repository interface | Describes a data capability required by application code |
+| Repository implementation | Performs storage-specific queries and writes |
+| EF Core `DbContext` | Maps entities and Identity types and executes queries |
+| PostgreSQL | Stores durable records |
+| Redis | Optional future cache; not currently configured |
 
-Do not put SQL, EF Core queries, connection strings, or Redis commands in controllers or application services. See [Application Services](APPLICATION_SERVICES.md) for the boundary between use-case logic and data access.
+Do not put EF Core queries, connection strings, or Redis commands in controllers or application services. See [Application Services](APPLICATION_SERVICES.md) for the boundary between use cases and data access.

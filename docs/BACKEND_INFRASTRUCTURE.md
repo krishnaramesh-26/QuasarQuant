@@ -1,20 +1,22 @@
 # Backend Infrastructure
 
-This document explains how QuasarQuant runs as a set of local and future production components. It describes deployment responsibilities, not application business rules.
+This document describes the components that currently run locally and the integrations planned for later. The long-term frontend framework has not been decided; `QuasarQuant.Web` is the current web application project.
 
 ## Current component layout
 
 ```mermaid
 flowchart LR
-    Browser[Next.js web] --> API[ASP.NET Core API]
-    API --> Memory[In-memory signal repository]
-    API -. future .-> PostgreSQL[(PostgreSQL)]
+    Browser --> Web["QuasarQuant.Web<br/>frontend framework undecided"]
+    Web -. integration not implemented .-> API[ASP.NET Core API]
+    API --> SignalRepository[SignalRepository]
+    SignalRepository --> EF[EF Core AppDbContext]
+    EF --> PostgreSQL[(PostgreSQL)]
     API -. future .-> Redis[(Redis cache)]
     API -. future .-> ML[Python FastAPI ML service]
     ML -. market data .-> External[External market-data APIs]
 ```
 
-Today, the API uses an in-memory repository. PostgreSQL, Redis, and the ML service are planned dependencies rather than active services in the current Compose file.
+The API is configured to connect to PostgreSQL and registers `SignalRepository`. In Development, it creates the schema for a fresh database but does not update an existing schema or seed signal sample data. Redis and the ML service are not currently part of the Compose stack.
 
 ## Docker Compose
 
@@ -24,9 +26,10 @@ The current `docker-compose.yml` defines:
 |---|---|---|
 | `db` | PostgreSQL database | `5432` |
 | `api` | ASP.NET Core API | `5272` |
-| `web` | Blazor Web application | `5013` |
+| `web` | QuasarQuant web application | `5013` |
+| `nginx` | Nginx reverse proxy | `80` |
 
-The API waits for PostgreSQL to pass its health check. The Web application depends on the API container. Persistent database data is stored in the `postgres_data` volume.
+Compose waits for PostgreSQL's health check before starting the API. The Web service depends on the API for startup ordering; the current web application does not yet call the API. Database files persist in the `postgres_data` volume, so `docker compose down` does not remove them.
 
 ```mermaid
 flowchart TB
@@ -34,7 +37,8 @@ flowchart TB
     Compose --> Web[web :5013]
     Compose --> API[api :5272]
     Compose --> DB[db :5432]
-    Web --> API
+    Compose --> Nginx[nginx :80]
+    Web -. integration pending .-> API
     API --> DB
     DB --> Volume[(postgres_data volume)]
 ```
@@ -45,11 +49,13 @@ Start the stack from the repository root:
 docker compose up --build
 ```
 
-Stop it with:
+Stop containers with:
 
 ```bash
 docker compose down
 ```
+
+This preserves the named PostgreSQL volume. Only remove that volume when intentionally resetting the disposable development database and after confirming its data is not needed.
 
 ## Request and data flow
 
@@ -60,27 +66,23 @@ sequenceDiagram
     participant S as SignalService
     participant R as SignalRepository
     participant D as PostgreSQL
-    participant M as ML service
 
     C->>A: HTTP request
-    A->>S: Execute use case
+    A->>S: Execute signal use case
     S->>R: Retrieve signal
     R->>D: Query stored data
     D-->>R: Signal data
     R-->>S: TradeSignal
     S-->>A: Use-case result
     A-->>C: HTTP response
-    A-->>M: Request prediction when needed
 ```
-
-The last two database and ML interactions are future paths.
 
 ## Planned responsibilities
 
-- PostgreSQL is the durable system of record for users, portfolios, trades, market data, and backtest results.
-- Redis is for short-lived or frequently requested data such as cached market data, predictions, and rate-limit state.
-- The Python FastAPI service owns feature engineering, model loading, and inference.
-- Nginx may later provide a single public entry point, TLS termination, and reverse proxying.
+- PostgreSQL is the configured durable store. Identity service registration is still pending; Development startup can create a fresh schema from the current EF Core model.
+- Redis may later support short-lived or frequently requested data such as cached market data, predictions, and rate-limit state.
+- The planned Python FastAPI service will own feature engineering, model loading, and inference.
+- Nginx currently exists in Compose as a reverse proxy; production TLS and deployment configuration remain future work.
 - GitHub Actions and a Linux VPS are future deployment infrastructure.
 
-Infrastructure decisions should be recorded here. Use [MVP](MVP.md) for scope decisions and [ML Service](ML_SERVICE.md) for the Python service design.
+Infrastructure decisions belong here. Use [MVP](MVP.md) for product scope and [ML Service](ML_SERVICE.md) for Python service design.
